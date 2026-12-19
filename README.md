@@ -18,7 +18,7 @@ TrustLayer sits directly between autonomous AI agents and payment rails (such as
 - LLMs or rule-based models only extract structured intent bounds. The **deterministic authorization engine** makes the final financial decision.
 - **Zero-Leakage Guarantee**: If TrustLayer blocks or flags a transaction for review, **no call is ever dispatched to Razorpay**.
 
----
+--
 
 ## 📐 System Architecture
 
