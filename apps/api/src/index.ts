@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { config } from './config';
 import { errorHandler } from './middleware/errorHandler';
+import { createRateLimiter } from './middleware/rateLimit';
 
 import authorizeRouter from './routes/authorize.routes';
 import agentsRouter from './routes/agents.routes';
@@ -102,8 +103,8 @@ app.get('/api/health/db-sync', async (req, res) => {
 });
 
 // API Routes
-app.use('/api/auth', authRouter);
-app.use('/api/authorize', authorizeRouter);
+app.use('/api/auth', createRateLimiter({ windowMs: 60_000, maxRequests: 60, keyPrefix: 'auth' }), authRouter);
+app.use('/api/authorize', createRateLimiter({ windowMs: 60_000, maxRequests: 120, keyPrefix: 'authorize' }), authorizeRouter);
 app.use('/api/agents', agentsRouter);
 app.use('/api/mandates', mandatesRouter);
 app.use('/api/transactions', transactionsRouter);

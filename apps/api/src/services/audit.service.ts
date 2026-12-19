@@ -2,8 +2,44 @@ import * as crypto from 'crypto';
 import { prisma } from '../db';
 import { mockStore } from '../mockStore';
 
+export const GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
+const AUDIT_HEAD_ID = 'AUDIT_HEAD';
+const DEFAULT_MAX_RETRIES = 20;
+
 export function sha256(data: string): string {
   return crypto.createHash('sha256').update(data).digest('hex');
+}
+
+class AuditCasConflictError extends Error {
+  constructor(message = 'AuditHead CAS conflict') {
+    super(message);
+    this.name = 'AuditCasConflictError';
+  }
+}
+
+function isRetryableAuditError(err: any): boolean {
+  if (err instanceof AuditCasConflictError) return true;
+  if (err?.code === 'P2002' || err?.code === 'P2028' || err?.code === 'P2034' || err?.code === 'P1008') return true;
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    msg.includes('sqlite_busy') ||
+    msg.includes('database is locked') ||
+    msg.includes('deadlock') ||
+    msg.includes('transaction already closed')
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// In-process serialization queue prevents SQLite single-writer lock starvation
+// while AuditHead CAS + bounded retries protect across multiple processes/PostgreSQL.
+let auditWriteQueue: Promise<any> = Promise.resolve();
+function withAuditQueue<T>(fn: () => Promise<T>): Promise<T> {
+  const next = auditWriteQueue.then(fn, fn);
+  auditWriteQueue = next.catch(() => {});
+  return next;
 }
 
 export interface RecordAuditParams {
@@ -23,63 +59,126 @@ export interface RecordAuditParams {
   eventData?: Record<string, any>;
 }
 
+export interface RecordAuditOptions {
+  maxRetries?: number;
+}
+
 export class AuditService {
   /**
-   * Appends an event to the cryptographically linked audit trail.
+   * Appends an event to the cryptographically linked audit trail using
+   * atomic Compare-And-Swap (CAS) on the singleton AuditHead record.
+   * Never falls back to mockStore on failure.
    */
-  static async recordEvent(params: RecordAuditParams) {
-    try {
-      const lastEvent = await prisma.auditEvent.findFirst({
-        orderBy: { sequenceNumber: 'desc' },
-      });
+  static async recordEvent(params: RecordAuditParams, options?: RecordAuditOptions) {
+    return withAuditQueue(() => this.recordEventInternal(params, options));
+  }
 
-      const previousHash = lastEvent?.eventHash || '0000000000000000000000000000000000000000000000000000000000000000';
-      const sequenceNumber = (lastEvent?.sequenceNumber || 0) + 1;
-      const timestamp = new Date();
+  private static async recordEventInternal(params: RecordAuditParams, options?: RecordAuditOptions) {
+    const maxRetries = options?.maxRetries ?? DEFAULT_MAX_RETRIES;
 
-      const structuredData = {
-        ...(params.eventData || {}),
-        ...(params.metadata ? { metadata: params.metadata } : {}),
-        actorType: params.actorType || (params.actor.toLowerCase().includes('agent') ? 'AGENT' : params.actor.toLowerCase().includes('user') ? 'USER' : 'SYSTEM'),
-        actorId: params.actorId || params.actor,
-        userId: params.userId || 'usr_demo_01',
-        mandateId: params.mandateId || null,
-        action: params.action || params.eventType,
-        previousState: params.previousState || null,
-        newState: params.newState || null,
-        reason: params.reason || null,
-      };
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          let head = await tx.auditHead.findUnique({
+            where: { id: AUDIT_HEAD_ID },
+          });
 
-      const payload = JSON.stringify({
-        sequenceNumber,
-        eventType: params.eventType,
-        actor: params.actor,
-        agentId: params.agentId || null,
-        transactionId: params.transactionId || null,
-        timestamp: timestamp.toISOString(),
-        eventData: structuredData,
-        previousHash,
-      });
+          if (!head) {
+            const lastEvent = await tx.auditEvent.findFirst({
+              orderBy: { sequenceNumber: 'desc' },
+            });
+            head = await tx.auditHead.upsert({
+              where: { id: AUDIT_HEAD_ID },
+              update: {},
+              create: {
+                id: AUDIT_HEAD_ID,
+                sequenceNumber: lastEvent?.sequenceNumber ?? 0,
+                lastHash: lastEvent?.eventHash ?? GENESIS_HASH,
+              },
+            });
+          }
 
-      const eventHash = sha256(payload);
+          const sequenceNumber = head.sequenceNumber + 1;
+          const previousHash = head.lastHash;
+          const timestamp = new Date();
 
-      return await prisma.auditEvent.create({
-        data: {
-          sequenceNumber,
-          eventType: params.eventType,
-          actor: params.actor,
-          agentId: params.agentId,
-          transactionId: params.transactionId,
-          timestamp,
-          eventData: JSON.stringify(structuredData),
-          previousHash,
-          eventHash,
-        },
-      });
-    } catch (err: any) {
-      console.warn('[TrustLayer API] AuditService DB write failed, recording in mockStore:', err.message);
-      return mockStore.recordAuditEvent(params);
+          const structuredData = {
+            ...(params.eventData || {}),
+            ...(params.metadata ? { metadata: params.metadata } : {}),
+            actorType:
+              params.actorType ||
+              (params.actor.toLowerCase().includes('agent')
+                ? 'AGENT'
+                : params.actor.toLowerCase().includes('user')
+                ? 'USER'
+                : 'SYSTEM'),
+            actorId: params.actorId || params.actor,
+            userId: params.userId || 'usr_demo_01',
+            mandateId: params.mandateId || null,
+            action: params.action || params.eventType,
+            previousState: params.previousState || null,
+            newState: params.newState || null,
+            reason: params.reason || null,
+          };
+
+          const payload = JSON.stringify({
+            sequenceNumber,
+            eventType: params.eventType,
+            actor: params.actor,
+            agentId: params.agentId || null,
+            transactionId: params.transactionId || null,
+            timestamp: timestamp.toISOString(),
+            eventData: structuredData,
+            previousHash,
+          });
+
+          const eventHash = sha256(payload);
+
+          const cas = await tx.auditHead.updateMany({
+            where: {
+              id: AUDIT_HEAD_ID,
+              sequenceNumber: head.sequenceNumber,
+              lastHash: head.lastHash,
+            },
+            data: {
+              sequenceNumber,
+              lastHash: eventHash,
+            },
+          });
+
+          if (cas.count === 0) {
+            throw new AuditCasConflictError();
+          }
+
+          return await tx.auditEvent.create({
+            data: {
+              sequenceNumber,
+              eventType: params.eventType,
+              actor: params.actor,
+              agentId: params.agentId,
+              transactionId: params.transactionId,
+              timestamp,
+              eventData: JSON.stringify(structuredData),
+              previousHash,
+              eventHash,
+            },
+          });
+        }, { maxWait: 30000, timeout: 30000 });
+      } catch (err: any) {
+        if (isRetryableAuditError(err)) {
+          if (attempt >= maxRetries) {
+            throw new Error(
+              `AUDIT_RETRY_EXHAUSTED: Failed to append audit event after ${maxRetries} attempts: ${err.message}`
+            );
+          }
+          await sleep(5 + Math.floor(Math.random() * 15));
+          continue;
+        }
+        throw new Error(`AUDIT_WRITE_FAILED: ${err.message}`);
+      }
     }
+
+    throw new Error(`AUDIT_RETRY_EXHAUSTED: Failed to append audit event after ${maxRetries} attempts.`);
   }
 
   /**
@@ -97,7 +196,7 @@ export class AuditService {
       });
 
       if (!events || events.length === 0) {
-        return mockStore.verifyAuditChain();
+        return { isValid: true, totalEvents: 0 };
       }
 
       let expectedPrevHash = '0000000000000000000000000000000000000000000000000000000000000000';
