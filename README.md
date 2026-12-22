@@ -1,84 +1,115 @@
-# LEO — The Control Layer for Autonomous Payments
+# LEO
 
-LEO is a deterministic policy enforcement and payment governance control plane for autonomous AI agents. AI agents can propose purchases, but LEO decides what they are actually allowed to pay for.
+**The control layer for autonomous payments.**
 
-## Problem Statement
+AI agents can propose purchases, but they shouldn't hold unrestricted payment credentials. LEO sits between AI agents and payment gateways to enforce identity, spending limits, merchant rules, duplicate protection, and human approvals before any money moves.
 
-Existing payment gateways (Razorpay, Stripe) validate **payment instruments** and **merchant settlement**, not **agentic intent, mandate boundaries, or autonomous governance**. An AI agent with raw gateway credentials can overspend daily budgets, pay unauthorized merchants, fall victim to prompt injection in product descriptions, or trigger duplicate payments under concurrent retries.
+---
 
-LEO sits between AI agents and payment gateways as a **fail-closed, deterministic policy enforcement layer**.
+## How It Works
 
+1. **Agent Request** — An agent authenticates with an API key (`leo_ag_...`) and submits a structured payment request with an `idempotencyKey`.
+2. **Policy Evaluation** — LEO's deterministic engine (`PolicyEngineService`) checks:
+   - Is the agent active and verified?
+   - Is the linked mandate active and within its validity window?
+   - Is the merchant on the allowlist (and not on the denylist)?
+   - Does the amount fit within the per-transaction limit and atomic daily budget?
+   - Does the amount require human approval?
+3. **Decision** — Returns `ALLOW`, `DENY`, or `REQUIRE_APPROVAL` with an explicit reason code (`POLICY_ALLOWED`, `MERCHANT_NOT_ALLOWED`, `TRANSACTION_LIMIT_EXCEEDED`, `DAILY_BUDGET_EXCEEDED`, `APPROVAL_REQUIRED`, `DUPLICATE_REQUEST`, etc.).
+4. **Execution & Audit** — Approved requests proceed to Razorpay (Test Mode when configured, or explicit `SIMULATED` mode). Every decision is appended to a SHA-256 hash-chained `AuditEvent` ledger.
 
+---
+
+## Repo Structure
+
+```text
+apps/
+  api/     Express + TypeScript + Prisma (SQLite/PostgreSQL) control plane
+  web/     Next.js 16 + React 19 + Tailwind CSS v4 operator dashboard
+  agent/   Python procurement agent with Pydantic validation & prompt-injection guard
+packages/
+  shared/  Shared TypeScript types
+  config/  Shared workspace config
 ```
-┌─────────────────┐     ┌──────────────────────────────────────────┐     ┌─────────────────────┐
-│   AI Agent      │     │           LEO Control Plane              │     │  Payment Gateway    │
-│ (apps/agent)    │────▶│  1. Cryptographic Agent Auth (leo_ag_*)  │────▶│  Razorpay Test Mode │
-│ Natural Lang -> │     │  2. Zod Schema & Rate Limiting           │     │  (or SIMULATED)     │
-│ Structured Req  │     │  3. Idempotency (@unique) & CAS Audit    │     └──────────┬──────────┘
-└─────────────────┘     │  4. Deterministic Policy Engine          │                │
-                        │     (ALLOW / DENY / REQUIRE_APPROVAL)    │                │ Signed Webhook
-┌─────────────────┐     │  5. Atomic Daily Budget (SQLite/PG)      │◀───────────────┘ (HMAC + Replay Guard)
-│  Human Operator │────▶│  6. Human Approval Workflow              │
-│  (apps/web)     │     │  7. Hash-Chained AuditEvent Ledger       │
-└─────────────────┘     └──────────────────────────────────────────┘
-```
 
-## Database Schema (`apps/api/prisma/schema.prisma`)
+---
 
-- **`User` / `Session`**: Human operators, RBAC (`USER`, `ADMIN`), and session tokens.
-- **`Agent` / `AgentCapability`**: Registered agents with SHA-256 hashed API keys (`apiKeyHash`, `apiKeyPrefix`), lifecycle `status` (`ACTIVE`, `SUSPENDED`, `REVOKED`), and trust score.
-- **`Mandate`**: Versioned spending policies (`version`, `parentMandateId`, `isLatest`), `allowedMerchants`, `deniedMerchants`, `maxAmount`, `dailyLimit`, `spentToday`, `approvalThreshold`, `validFrom`, `validUntil`.
-- **`Transaction`**: Payment ledger with `@unique(idempotencyKey)`, `mandateVersion`, `decisionId`, `auditEventId`, `razorpayOrderId`, `razorpayPaymentId`, and state machine `status`.
-- **`AuditHead` / `AuditEvent`**: Singleton `AuditHead` for atomic Compare-And-Swap (CAS) sequence allocation and SHA-256 hash-chained `AuditEvent` records.
-- **`WebhookEvent`**: `@unique(eventId)` for webhook replay protection.
-- **`Approval` / `Dispute`**: Human-in-the-loop approval queue and dispute/reversal records.
+## Key Security Guarantees
 
-## API Documentation
+- **Cryptographic Agent Auth**: Agents authenticate via `x-agent-api-key` or `Bearer leo_ag_...`. Only SHA-256 hashes are stored; comparisons use `crypto.timingSafeEqual`. Client-supplied `agentId` mismatches are rejected (`403 AGENT_IMPERSONATION_BLOCKED`).
+- **Concurrency-Safe Daily Budgets**: `AtomicBudgetService` reserves daily spend inside a database transaction (`spentToday <= dailyLimit - amount`), preventing parallel requests from overspending.
+- **Idempotency**: Enforced via `@unique(idempotencyKey)` on `Transaction`. Concurrent duplicate requests return the original decision without creating a second payment.
+- **Versioned Mandates**: Updating a mandate creates a new version (`version + 1`) and marks the prior one `SUPERSEDED`, preserving historical policy records.
+- **Tamper-Evident Audit Log**: `AuditService` uses a singleton `AuditHead` with atomic compare-and-swap (CAS) and bounded retries to maintain a contiguous SHA-256 hash chain with zero silent fallbacks.
+- **Webhook Verification & Replay Protection**: Razorpay webhooks require valid HMAC-SHA256 signatures in all environments and deduplicate `eventId` via `WebhookEvent`.
 
-- `POST /api/agents` — Register an agent and receive its one-time cryptographic API key (`leo_ag_...`).
-- `POST /api/authorize/v2` — Hardened deterministic policy evaluation (`verifyAgentIdentity` + `PolicyEngineService.evaluate`).
-- `POST /api/authorize` — Legacy v1 authorization endpoint (preserved for simulator compatibility).
-- `POST /api/webhooks/razorpay` — HMAC-SHA256 signed webhook handler with `WebhookEvent` replay protection.
-- `GET /api/audit/verify` — Independent cryptographic hash-chain verification.
-- `POST /api/demo/reset` — Resettable deterministic demo environment.
+---
 
-## Security Model
+## Local Setup
 
-1. **Cryptographic Agent Identity**: Agents authenticate via `x-agent-api-key` or `Bearer leo_ag_...`. Keys are SHA-256 hashed and compared with `crypto.timingSafeEqual`. Client-supplied `agentId` mismatches are rejected with `403 AGENT_IMPERSONATION_BLOCKED`.
-2. **Atomic Budget Enforcement**: `AtomicBudgetService.reserveDailyBudget` uses `prisma.$transaction` + conditional `updateMany` (`spentToday <= dailyLimit - amount`).
-3. **Concurrent Idempotency**: Enforced via `@unique(idempotencyKey)` and `P2002` handling.
-4. **Tamper-Evident Audit Log**: `AuditService.recordEvent` uses atomic CAS on `AuditHead` with bounded retries and zero `mockStore` fallback.
-5. **Prompt Injection Defense**: `apps/agent/security.py` sanitizes untrusted product descriptions before Pydantic validation.
-6. **Webhook Security**: HMAC-SHA256 signature verification enforced in all environments + `WebhookEvent` deduplication.
-
-## Setup & Environment Variables
-
+### 1. Install dependencies
 ```bash
 pnpm install
+```
+
+### 2. Configure and start the API (`apps/api`)
+```bash
 cd apps/api
 cp .env.example .env
 DATABASE_URL="file:./prisma/seed.sqlite" npx prisma db push
 DATABASE_URL="file:./prisma/seed.sqlite" pnpm run seed
+pnpm run dev
 ```
 
-Key environment variables (`.env.example`):
-- `PORT=3001`
-- `DATABASE_URL="file:./prisma/seed.sqlite"`
-- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
-- `NEXT_PUBLIC_API_URL="http://localhost:3001"`
+### 3. Start the Dashboard (`apps/web`)
+```bash
+cd apps/web
+cp .env.example .env
+pnpm run dev
+```
+
+Open `http://localhost:3000`.
+
+---
+
+## Environment Variables
+
+| Variable | Where | Purpose |
+| :--- | :--- | :--- |
+| `PORT` | `apps/api` | API server port (default `3001`) |
+| `DATABASE_URL` | `apps/api` | Prisma DB URL (e.g. `file:./prisma/seed.sqlite`) |
+| `RAZORPAY_KEY_ID` | `apps/api` | Razorpay Test Mode key ID (optional; uses `SIMULATED` if unset) |
+| `RAZORPAY_KEY_SECRET` | `apps/api` | Razorpay Test Mode secret |
+| `RAZORPAY_WEBHOOK_SECRET` | `apps/api` | Secret for HMAC-SHA256 webhook verification |
+| `GOOGLE_CLIENT_ID` | `apps/api` | Google OAuth client ID (optional, for `/login`) |
+| `GOOGLE_CLIENT_SECRET` | `apps/api` | Google OAuth client secret |
+| `FRONTEND_URL` | `apps/api` | Allowed frontend redirect URL for OAuth |
+| `API_URL` | `apps/api` | Public API URL for OAuth callback |
+| `NEXT_PUBLIC_API_URL` | `apps/web` | Backend API URL for the Next.js frontend |
+
+---
 
 ## Running Tests
 
 ```bash
 cd apps/api
+
+# 20-point production readiness check
 DATABASE_URL="file:./prisma/seed.sqlite" pnpm run test:audit
+
+# Agent auth, impersonation, mandate versioning, concurrent budget & idempotency
 DATABASE_URL="file:./prisma/seed.sqlite" npx tsx src/tests/test_core_v2.ts
+
+# 5-way & 50-way concurrent audit chain writes, failure & tamper detection
 DATABASE_URL="file:./prisma/test_audit.sqlite" npx tsx src/tests/test_audit_concurrency.ts
+
+# Webhook HMAC, replay protection, simulated gateway & rate limiting
 DATABASE_URL="file:./prisma/test_audit.sqlite" npx tsx src/tests/test_security_gateway.ts
 ```
 
-## Known Limitations & Roadmap
+---
 
-- **SQLite Single-Writer**: Under high concurrency, SQLite serializes writes; production deployments should use PostgreSQL (`schema.postgresql.prisma`).
-- **Legacy v1 Endpoint**: `POST /api/authorize` remains for backward compatibility with the existing simulator UI; new integrations should use `POST /api/authorize/v2`.
-- **Future Roadmap**: Multi-currency FX limits, rolling 24h window budgets, and full PostgreSQL deployment automation.
+## Limitations
+
+- **SQLite in development**: Concurrent writes serialize on SQLite's file lock. Use PostgreSQL (`apps/api/prisma/schema.postgresql.prisma`) for production deployments.
+- **Legacy v1 endpoint**: `POST /api/authorize` is kept for backward compatibility with older scripts; new integrations should use `POST /api/authorize/v2`.
