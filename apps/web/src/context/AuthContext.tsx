@@ -25,8 +25,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const DEFAULT_DEMO_USER: AuthUser = {
   id: 'usr_demo_01',
-  name: 'Demo User (SecOps)',
-  email: 'demo@trustlayer.dev',
+  name: 'Operator (SecOps)',
+  email: 'operator@leo.local',
   role: 'ADMIN',
   createdAt: '2026-09-12T00:00:00.000Z',
 };

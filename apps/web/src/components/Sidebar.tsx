@@ -4,7 +4,6 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LeoBrand } from './LeoBrand';
-import { UserProfileDropdown } from './UserProfileDropdown';
 import {
   LayoutDashboard,
   Bot,
@@ -101,7 +100,6 @@ export function Sidebar() {
           <span>Environment</span>
           <span className="text-slate-300">Sandbox</span>
         </div>
-        <UserProfileDropdown variant="sidebar" />
       </div>
     </aside>
   );

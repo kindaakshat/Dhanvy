@@ -793,7 +793,7 @@ export default function TransactionsPage() {
                       <span className="text-[10px] text-slate-400 uppercase tracking-wider">User Principal</span>
                       <span className="text-[10px] text-blue-400 font-bold">AUTHENTICATED</span>
                     </div>
-                    <div className="text-white font-bold text-sm mt-0.5">Demo User (Test Account)</div>
+                    <div className="text-white font-bold text-sm mt-0.5">Authorized Operator</div>
                     <div className="text-slate-400 text-[11px] mt-0.5">ID: usr_demo_01 • Role: ADMIN • alex@trustlayer.dev</div>
                   </div>
                 </div>

@@ -103,7 +103,7 @@ export default function ApprovalsPage() {
 
   // Approval modal state
   const [approveModalItem, setApproveModalItem] = useState<EnrichedApproval | null>(null);
-  const [approverName, setApproverName] = useState('Demo User (Human SecOps)');
+  const [approverName, setApproverName] = useState('Authorized Operator');
   const [approveNotes, setApproveNotes] = useState('Verified requirement and invoice bounds with Treasury lead.');
   const [approvingStep, setApprovingStep] = useState<number>(0); // 0: input, 1: steppers, 2: complete
   const [approveResult, setApproveResult] = useState<any>(null);
@@ -667,7 +667,7 @@ export default function ApprovalsPage() {
 
                     <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-4">
                       <span>
-                        Supervisor: <strong className="text-slate-800">{hist.reviewedBy || 'Demo User'}</strong>
+                        Supervisor: <strong className="text-slate-800">{hist.reviewedBy || 'Authorized Operator'}</strong>
                       </span>
                       <span>
                         Time: {hist.reviewedAt ? new Date(hist.reviewedAt).toLocaleString() : 'Just now'}

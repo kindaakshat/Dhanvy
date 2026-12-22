@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { UserProfileDropdown } from './UserProfileDropdown';
 
 interface HeaderProps {
   title: string;
@@ -28,8 +27,6 @@ export function Header({ title, subtitle, badge, actions }: HeaderProps) {
 
         <div className="flex items-center gap-3">
           {actions}
-          <div className="h-5 w-px bg-slate-200 hidden sm:block" />
-          <UserProfileDropdown variant="header" />
         </div>
       </div>
     </header>
