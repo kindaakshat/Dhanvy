@@ -8,7 +8,6 @@ Existing payment gateways (Razorpay, Stripe) validate **payment instruments** an
 
 LEO sits between AI agents and payment gateways as a **fail-closed, deterministic policy enforcement layer**.
 
-## Architecture
 
 ```
 ┌─────────────────┐     ┌──────────────────────────────────────────┐     ┌─────────────────────┐
