@@ -18,7 +18,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="font-sans h-full antialiased scroll-smooth">
-      <body className="min-h-full flex flex-col bg-[#faf8fd] text-slate-900 selection:bg-purple-600 selection:text-white">
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 selection:bg-slate-900 selection:text-white">
         <AuthProvider>
           {children}
         </AuthProvider>
