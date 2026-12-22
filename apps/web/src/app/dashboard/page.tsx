@@ -237,22 +237,19 @@ export default function DashboardOverviewPage() {
         {/* Real-time Control Plane Header Bar */}
         <div className="p-5 rounded-2xl bg-slate-950 text-white border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-lg">
           <div className="flex items-center gap-3.5">
-            <div className="relative flex items-center justify-center">
-              <span className="w-3 h-3 rounded-full bg-emerald-400 animate-ping absolute" />
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 relative" />
-            </div>
+            <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold tracking-wider text-emerald-400">
-                  RELIABILITY ENGINE ONLINE
+                <span className="text-xs font-mono font-semibold tracking-wide text-slate-900">
+                  POLICY ENGINE OPERATIONAL
                 </span>
-                <span className="text-[11px] text-slate-500 font-mono">•</span>
-                <span className="text-[11px] text-slate-400 font-mono" suppressHydrationWarning>
-                  Synced: {lastUpdated.toLocaleTimeString()}
+                <span className="text-[11px] text-slate-400 font-mono">•</span>
+                <span className="text-[11px] text-slate-500 font-mono" suppressHydrationWarning>
+                  Synced {lastUpdated.toLocaleTimeString()}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Atomic idempotency &bull; Deterministic bounds &bull; Cryptographic SHA-256 linear chain &bull; Zero money leakage
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Cryptographic agent auth &bull; Atomic daily budget &bull; Hash-chained audit ledger
               </p>
             </div>
           </div>
@@ -261,38 +258,23 @@ export default function DashboardOverviewPage() {
             <button
               onClick={() => fetchStats(true)}
               disabled={isRefreshing}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               title="Refresh telemetry stream"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-300 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
             </button>
             <Link
-              href="/simulator"
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 border border-blue-500/30 transition-all flex items-center gap-1.5"
+              href="/demo"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white border border-slate-900 transition-colors flex items-center gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span>Simulator</span>
-            </Link>
-            <Link
-              href="/attack-lab"
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 border border-rose-500/30 transition-all flex items-center gap-1.5"
-            >
-              <Flame className="w-3.5 h-3.5 text-rose-400" />
-              <span>Attack Lab</span>
-            </Link>
-            <Link
-              href="/idempotency"
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 border border-indigo-500/30 transition-all flex items-center gap-1.5"
-            >
-              <Repeat className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Idempotency</span>
+              <span>10-Scenario Demo</span>
             </Link>
             <Link
               href="/audit"
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 transition-all flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors flex items-center gap-1.5"
             >
-              <Binary className="w-3.5 h-3.5 text-slate-300" />
+              <Binary className="w-3.5 h-3.5 text-slate-500" />
               <span>Audit Chain</span>
             </Link>
           </div>

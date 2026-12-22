@@ -83,26 +83,23 @@ export function Sidebar() {
           </div>
         </div>
 
-        {/* Hackathon Demo 3-Min Pitch Callout */}
+        {/* Demo Scenarios */}
         <div className="px-3 pt-3">
           <Link
             href="/demo"
-            className={`flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all ${
+            className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-colors ${
               pathname === '/demo'
-                ? 'bg-gradient-to-r from-indigo-900/80 to-blue-900/80 border-indigo-500 text-white shadow-md shadow-indigo-500/20 ring-1 ring-indigo-400/40'
-                : 'bg-gradient-to-r from-indigo-950/40 to-blue-950/40 border-indigo-500/40 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-900/30'
+                ? 'bg-slate-800 border-slate-700 text-white'
+                : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
             }`}
           >
             <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-indigo-400 animate-pulse shrink-0" />
+              <PlayCircle className="w-4 h-4 text-slate-400 shrink-0" />
               <div className="text-left">
-                <div className="text-xs font-bold tracking-tight">Hackathon Demo</div>
-                <div className="text-[10px] text-slate-400 font-sans">Full 10-step guided flow</div>
+                <div className="text-xs font-medium tracking-tight">Demo Scenarios</div>
+                <div className="text-[10px] text-slate-400">10-step policy suite</div>
               </div>
             </div>
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-indigo-500 text-white shadow-xs shrink-0">
-              3-MIN PITCH
-            </span>
           </Link>
         </div>
 
