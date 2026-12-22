@@ -625,4 +625,89 @@ export class MandateService {
       return mock ? toMachineReadableMandate(mock as any) : null;
     }
   }
+
+  /**
+   * Create a new version of a mandate without overwriting historical versions.
+   */
+  static async updateMandateVersion(
+    id: string,
+    updates: {
+      maxAmount?: number;
+      dailyLimit?: number;
+      approvalThreshold?: number | null;
+      allowedMerchants?: string[];
+      deniedMerchants?: string[];
+      allowedCategories?: string[];
+      validUntil?: Date;
+    }
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const current = await tx.mandate.findUnique({ where: { id } });
+      if (!current) {
+        throw new Error(`Mandate "${id}" not found`);
+      }
+
+      const rootId = current.parentMandateId || current.id;
+
+      await tx.mandate.update({
+        where: { id: current.id },
+        data: {
+          isLatest: false,
+          status: current.status === 'ACTIVE' ? 'SUPERSEDED' : current.status,
+        },
+      });
+
+      const nextMandate = await tx.mandate.create({
+        data: {
+          userId: current.userId,
+          agentId: current.agentId,
+          name: current.name,
+          merchant: current.merchant,
+          allowedMerchants: updates.allowedMerchants
+            ? JSON.stringify(updates.allowedMerchants)
+            : current.allowedMerchants,
+          deniedMerchants: updates.deniedMerchants
+            ? JSON.stringify(updates.deniedMerchants)
+            : current.deniedMerchants,
+          category: current.category,
+          allowedCategories: updates.allowedCategories
+            ? JSON.stringify(updates.allowedCategories)
+            : current.allowedCategories,
+          productPattern: current.productPattern,
+          maxAmount: updates.maxAmount ?? current.maxAmount,
+          dailyLimit: updates.dailyLimit ?? current.dailyLimit,
+          spentToday: current.spentToday,
+          currency: current.currency,
+          validFrom: current.validFrom,
+          validUntil: updates.validUntil ?? current.validUntil,
+          approvalThreshold:
+            updates.approvalThreshold !== undefined
+              ? updates.approvalThreshold
+              : current.approvalThreshold,
+          approvalRules: current.approvalRules,
+          status: 'ACTIVE',
+          version: current.version + 1,
+          parentMandateId: rootId,
+          isLatest: true,
+        },
+      });
+
+      return nextMandate;
+    });
+  }
+
+  /**
+   * Retrieve all historical and current versions of a mandate.
+   */
+  static async getMandateVersions(id: string) {
+    const target = await prisma.mandate.findUnique({ where: { id } });
+    if (!target) return [];
+    const rootId = target.parentMandateId || target.id;
+    return prisma.mandate.findMany({
+      where: {
+        OR: [{ id: rootId }, { parentMandateId: rootId }],
+      },
+      orderBy: { version: 'asc' },
+    });
+  }
 }

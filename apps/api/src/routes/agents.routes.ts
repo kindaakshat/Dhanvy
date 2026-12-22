@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { mockStore } from '../mockStore';
 import { TrustService, TrustReason, getTrustTier, TRUST_TIERS } from '../services/trust.service';
 import { AuditService } from '../services/audit.service';
+import { generateAgentApiKey } from '../middleware/agentAuth';
 import { validateBody } from '../middleware/validate';
 import { optionalAuth } from '../middleware/auth';
 
@@ -177,6 +178,8 @@ router.post(
           });
         }
 
+        const { apiKey, apiKeyHash, apiKeyPrefix } = generateAgentApiKey();
+
         const agentRecord = await prisma.agent.create({
           data: {
             name: trimmedName,
@@ -184,6 +187,8 @@ router.post(
             ownerId: user.id,
             status,
             trustScore: 85.0,
+            apiKeyHash,
+            apiKeyPrefix,
             capabilities: {
               create: rawPermissions.map((cap: string) => ({
                 capability: cap,
@@ -224,7 +229,7 @@ router.post(
           status,
         });
 
-        createdAgent = agentRecord;
+        createdAgent = { ...agentRecord, _plainApiKey: apiKey };
       } catch (dbErr: any) {
         if (dbErr.code === 'P2002') {
           return res.status(409).json({
@@ -247,7 +252,10 @@ router.post(
 
       res.status(201).json({
         success: true,
-        data: formatAgentRecord(createdAgent),
+        data: {
+          ...formatAgentRecord(createdAgent),
+          apiKey: (createdAgent as any)._plainApiKey,
+        },
       });
     } catch (err) {
       next(err);

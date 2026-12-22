@@ -39,6 +39,8 @@ model Agent {
   owner        User              @relation(fields: [ownerId], references: [id])
   status       String            @default("ACTIVE") // ACTIVE, SUSPENDED, REVIEW_REQUIRED
   trustScore   Float             @default(100.0)
+  apiKeyHash   String?           @unique
+  apiKeyPrefix String?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   capabilities AgentCapability[]
@@ -68,6 +70,7 @@ model Mandate {
   name              String
   merchant          String        // primary or comma-separated e.g. Amazon, Uber, Swiggy
   allowedMerchants  String?       // JSON array or comma-separated e.g. ["Amazon", "Uber"]
+  deniedMerchants   String?       // JSON array or comma-separated e.g. ["RogueMart"]
   category          String        // primary or comma-separated e.g. Electronics, Travel
   allowedCategories String?       // JSON array or comma-separated e.g. ["Travel Tickets", "Office Supplies"]
   productPattern    String?       // e.g. Keyboard, Laptop
@@ -80,6 +83,9 @@ model Mandate {
   approvalThreshold Int?          // in paise
   approvalRules     String?       // JSON string: { requiresApprovalAbove, requireForNewMerchants, requireForHighRiskMerchants, minTrustScore, requireForFirstTransaction, requireForCategoryAnomaly, requireForSpendingSpike }
   status            String        @default("ACTIVE") // ACTIVE, REVOKED, EXPIRED
+  version           Int           @default(1)
+  parentMandateId   String?
+  isLatest          Boolean       @default(true)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
   transactions      Transaction[]
@@ -109,6 +115,9 @@ model Transaction {
   agent             Agent        @relation(fields: [agentId], references: [id])
   mandateId         String?
   mandate           Mandate?     @relation(fields: [mandateId], references: [id])
+  mandateVersion    Int?
+  decisionId        String?
+  auditEventId      String?
   intentId          String?
   intent            Intent?      @relation(fields: [intentId], references: [id])
   merchant          String
@@ -153,6 +162,22 @@ model AuditEvent {
   eventHash      String       // SHA-256
 
   @@unique([sequenceNumber])
+}
+
+model AuditHead {
+  id             String   @id @default("AUDIT_HEAD")
+  sequenceNumber Int      @default(0)
+  lastHash       String   @default("0000000000000000000000000000000000000000000000000000000000000000")
+  updatedAt      DateTime @updatedAt
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  eventId     String   @unique
+  eventType   String
+  orderId     String?
+  paymentId   String?
+  processedAt DateTime @default(now())
 }
 
 model TrustEvent {

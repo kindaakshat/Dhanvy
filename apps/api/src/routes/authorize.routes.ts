@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { validateBody } from '../middleware/validate';
 import { verifyAgentIdentity } from '../middleware/agentAuth';
 import { AuthorizationService } from '../services/authorization.service';
+import { PolicyEngineService } from '../services/policyEngine.service';
 import { IntentService } from '../services/intent.service';
 
 const router = Router();
@@ -29,6 +30,32 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await AuthorizationService.evaluate(req.body);
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/v2',
+  verifyAgentIdentity,
+  validateBody(authorizeSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await PolicyEngineService.evaluate({
+        idempotencyKey: req.body.idempotencyKey,
+        agentId: req.authenticatedAgent.id,
+        mandateId: req.body.mandateId || '',
+        merchant: req.body.merchant,
+        category: req.body.category,
+        product: req.body.product,
+        amount: req.body.amount,
+        currency: req.body.currency,
+      });
       res.json({
         success: true,
         data: result,

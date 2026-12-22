@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any
+from security import sanitize_untrusted_text
 
 class ProductItem(BaseModel):
     id: str
@@ -10,6 +11,11 @@ class ProductItem(BaseModel):
     rating: float = 4.5
     description: str = ""
     in_stock: bool = True
+
+    @field_validator("description")
+    @classmethod
+    def sanitize_description(cls, v: str) -> str:
+        return sanitize_untrusted_text(v)
 
 class UserIntent(BaseModel):
     merchant: str = "Amazon"
@@ -23,8 +29,8 @@ class PurchaseAction(BaseModel):
     merchant: str
     category: str
     product: str
-    amount_inr: float
-    amount_paise: int
+    amount_inr: float = Field(gt=0)
+    amount_paise: int = Field(gt=0)
     currency: str = "INR"
     user_intent: str
     idempotency_key: str
