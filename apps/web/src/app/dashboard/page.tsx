@@ -8,6 +8,7 @@ import { fetchApi, verifyAuditChain } from '@/lib/api';
 import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateViews';
+import { FadeIn, StaggerContainer, StaggerItem } from '@/components/ui/MotionPrimitives';
 import {
   RefreshCw,
   ShieldCheck,
@@ -137,6 +138,7 @@ export default function DashboardOverviewPage() {
 
       <main className="p-6 lg:p-8 max-w-7xl w-full space-y-6">
         {/* Frosted Status & Audit Integrity Bar */}
+        <FadeIn y={6} duration={0.35}>
         <div className="bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-xl px-5 py-3.5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
@@ -200,6 +202,7 @@ export default function DashboardOverviewPage() {
             </Link>
           </div>
         </div>
+        </FadeIn>
 
         {loading && !stats ? (
           <LoadingState rows={5} />
@@ -208,44 +211,56 @@ export default function DashboardOverviewPage() {
         ) : (
           <>
             {/* 6 Core KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <StaggerContainer className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <StaggerItem>
               <StatCard
                 label="Authorized volume"
                 value={`₹${(m?.totalTransactionValueInr ?? 0).toLocaleString()}`}
                 hint={`${totalTx} total authorization requests`}
                 icon={<Wallet className="w-4 h-4 text-slate-600" />}
               />
+              </StaggerItem>
+              <StaggerItem>
               <StatCard
                 label="Allowed transactions"
                 value={m?.authorizedTransactions ?? 0}
                 hint={`${allowedPct}% of total requests`}
                 icon={<ShieldCheck className="w-4 h-4 text-emerald-600" />}
               />
+              </StaggerItem>
+              <StaggerItem>
               <StatCard
                 label="Blocked transactions"
                 value={m?.blockedTransactions ?? 0}
                 hint={`₹${(m?.amountBlockedInr ?? 0).toLocaleString()} prevented`}
                 icon={<Ban className="w-4 h-4 text-rose-600" />}
               />
+              </StaggerItem>
+              <StaggerItem>
               <StatCard
                 label="Pending approvals"
                 value={m?.pendingApproval ?? 0}
                 hint="Awaiting human review"
                 icon={<Clock className="w-4 h-4 text-amber-600" />}
               />
+              </StaggerItem>
+              <StaggerItem>
               <StatCard
                 label="Active agents"
                 value={`${m?.activeAgents ?? 0} / ${m?.totalAgents ?? 0}`}
                 hint="Registered with API credentials"
                 icon={<Bot className="w-4 h-4 text-blue-600" />}
               />
+              </StaggerItem>
+              <StaggerItem>
               <StatCard
                 label="Active mandates"
                 value={`${m?.activeMandates ?? 0} / ${m?.totalMandates ?? m?.activeMandates ?? 0}`}
                 hint="Enforced spending policies"
                 icon={<FileCheck className="w-4 h-4 text-slate-600" />}
               />
-            </div>
+              </StaggerItem>
+            </StaggerContainer>
 
             {/* Middle Intelligence Row: Decision Breakdown + Pending Approvals */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
