@@ -61,3 +61,52 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
     throw err;
   }
 }
+
+export interface PolicyV2Decision {
+  decisionId: string;
+  agentId: string;
+  mandateId: string;
+  mandateVersion: number | null;
+  transactionId: string;
+  amount: number;
+  currency: string;
+  merchant: string;
+  decision: 'ALLOW' | 'DENY' | 'REQUIRE_APPROVAL';
+  reasonCode: string;
+  explanation: string;
+  evaluatedAt: string;
+  idempotencyKey: string;
+  auditEventId: string | null;
+  isDuplicate: boolean;
+}
+
+export async function authorizeV2(
+  agentApiKey: string,
+  payload: {
+    idempotencyKey: string;
+    agentId: string;
+    mandateId: string;
+    merchant: string;
+    category?: string;
+    product: string;
+    amount: number;
+    currency?: string;
+  }
+): Promise<PolicyV2Decision> {
+  return fetchApi<PolicyV2Decision>('/api/authorize/v2', {
+    method: 'POST',
+    headers: {
+      'x-agent-api-key': agentApiKey,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function verifyAuditChain(): Promise<{
+  isValid: boolean;
+  totalEvents: number;
+  brokenAtSequence?: number;
+  details?: string;
+}> {
+  return fetchApi('/api/audit/verify');
+}
