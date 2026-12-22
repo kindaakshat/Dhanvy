@@ -51,9 +51,7 @@ export function Sidebar() {
     <aside className="w-60 bg-slate-950 border-r border-slate-800 text-slate-300 flex flex-col justify-between shrink-0 select-none h-screen z-20">
       <div className="overflow-y-auto">
         <div className="px-5 py-4 border-b border-slate-800/80">
-          <Link href="/dashboard" className="block">
-            <LeoBrand />
-          </Link>
+          <LeoBrand theme="dark" href="/dashboard" />
         </div>
 
         <div className="px-3 py-4 space-y-5">
