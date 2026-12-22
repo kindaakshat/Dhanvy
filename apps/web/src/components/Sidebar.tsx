@@ -10,41 +10,33 @@ import {
   Bot,
   FileCheck,
   ArrowRightLeft,
-  Flame,
   Binary,
   CheckSquare,
   AlertTriangle,
-  PlayCircle,
   Settings,
-  ShoppingBag,
-  CreditCard,
-  Globe,
-  Repeat,
-  Sparkles,
 } from 'lucide-react';
 
-const mainNav = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Agents', href: '/agents', icon: Bot },
-  { name: 'Mandates', href: '/mandates', icon: FileCheck },
-  { name: 'Transactions', href: '/transactions', icon: ArrowRightLeft },
-];
-
-const securityNav = [
-  { name: 'Idempotency Lab', href: '/idempotency', icon: Repeat },
-  { name: 'Attack Lab', href: '/attack-lab', icon: Flame },
-  { name: 'Audit', href: '/audit', icon: Binary },
-];
-
-const operationsNav = [
-  { name: 'Approvals', href: '/approvals', icon: CheckSquare },
-  { name: 'Disputes', href: '/disputes', icon: AlertTriangle },
-];
-
-const simulationNav = [
-  { name: 'Agent Simulator', href: '/simulator', icon: PlayCircle, badge: 'DEMO' },
-  { name: 'Shopping Agent', href: '/agent', icon: ShoppingBag },
-  { name: 'Gateway Lab', href: '/gateway', icon: CreditCard },
+const navGroups = [
+  {
+    label: 'Overview',
+    items: [{ name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard }],
+  },
+  {
+    label: 'Control',
+    items: [
+      { name: 'Agents', href: '/agents', icon: Bot },
+      { name: 'Mandates', href: '/mandates', icon: FileCheck },
+      { name: 'Transactions', href: '/transactions', icon: ArrowRightLeft },
+    ],
+  },
+  {
+    label: 'Security',
+    items: [
+      { name: 'Approvals', href: '/approvals', icon: CheckSquare },
+      { name: 'Audit Log', href: '/audit', icon: Binary },
+      { name: 'Disputes', href: '/disputes', icon: AlertTriangle },
+    ],
+  },
 ];
 
 export function Sidebar() {
@@ -56,200 +48,61 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-64 bg-[#0a0f1d] border-r border-slate-800 text-slate-300 flex flex-col justify-between shrink-0 select-none h-screen z-20">
+    <aside className="w-60 bg-slate-950 border-r border-slate-800 text-slate-300 flex flex-col justify-between shrink-0 select-none h-screen z-20">
       <div className="overflow-y-auto">
-        {/* Top Wordmark & Brand */}
-        <div className="px-6 py-5 border-b border-slate-800/80 flex items-center justify-between">
-          <LeoBrand size="md" theme="dark" href="/dashboard" />
-          <Link
-            href="/"
-            className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
-            title="View Public Website"
-          >
-            <Globe className="w-3.5 h-3.5" />
+        <div className="px-5 py-4 border-b border-slate-800/80">
+          <Link href="/dashboard" className="block">
+            <LeoBrand />
           </Link>
         </div>
 
-        {/* Razorpay Test Mode Badge */}
-        <div className="px-4 py-3 border-b border-slate-800/60">
-          <div className="px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CreditCard className="w-3.5 h-3.5 text-blue-400" />
-              <span className="text-[10px] font-mono font-bold tracking-wider text-slate-300 uppercase">
-                RAZORPAY TEST MODE
-              </span>
-            </div>
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-          </div>
-        </div>
-
-        {/* Demo Scenarios */}
-        <div className="px-3 pt-3">
-          <Link
-            href="/demo"
-            className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-colors ${
-              pathname === '/demo'
-                ? 'bg-slate-800 border-slate-700 text-white'
-                : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <PlayCircle className="w-4 h-4 text-slate-400 shrink-0" />
-              <div className="text-left">
-                <div className="text-xs font-medium tracking-tight">Demo Scenarios</div>
-                <div className="text-[10px] text-slate-400">10-step policy suite</div>
+        <div className="px-3 py-4 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <div className="px-3 mb-1.5 text-[11px] font-medium text-slate-500">
+                {group.label}
               </div>
-            </div>
-          </Link>
-        </div>
-
-        {/* Navigation Sections */}
-        <div className="px-3 py-4 space-y-6">
-          {/* MAIN */}
-          <div>
-            <div className="px-3 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-              Main
-            </div>
-            <nav className="space-y-0.5">
-              {mainNav.map((item) => {
-                const active = isNavActive(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                      active
-                        ? 'bg-blue-600/10 text-white border border-blue-500/30'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${active ? 'text-blue-400' : 'text-slate-400'}`} />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* SECURITY */}
-          <div>
-            <div className="px-3 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-              Security
-            </div>
-            <nav className="space-y-0.5">
-              {securityNav.map((item) => {
-                const active = isNavActive(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                      active
-                        ? 'bg-blue-600/10 text-white border border-blue-500/30'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${active ? 'text-blue-400' : 'text-slate-400'}`} />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* OPERATIONS */}
-          <div>
-            <div className="px-3 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-              Operations
-            </div>
-            <nav className="space-y-0.5">
-              {operationsNav.map((item) => {
-                const active = isNavActive(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                      active
-                        ? 'bg-blue-600/10 text-white border border-blue-500/30'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${active ? 'text-blue-400' : 'text-slate-400'}`} />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* SIMULATION */}
-          <div>
-            <div className="px-3 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-              Simulation
-            </div>
-            <nav className="space-y-0.5">
-              {simulationNav.map((item) => {
-                const active = isNavActive(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                      active
-                        ? 'bg-blue-600/10 text-white border border-blue-500/30'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon className={`w-4 h-4 ${active ? 'text-blue-400' : 'text-slate-400'}`} />
+              <nav className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isNavActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-slate-800 text-white'
+                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span>{item.name}</span>
-                    </div>
-                    {(item as any).badge && (
-                      <span className="px-1.5 py-0.5 text-[9px] font-extrabold rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 tracking-wider">
-                        {(item as any).badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* SETTINGS */}
-          <div>
-            <Link
-              href="/settings"
-              className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                isNavActive('/settings')
-                  ? 'bg-blue-600/10 text-white border border-blue-500/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
-              }`}
-            >
-              <Settings className={`w-4 h-4 ${isNavActive('/settings') ? 'text-blue-400' : 'text-slate-400'}`} />
-              <span>Settings</span>
-            </Link>
-          </div>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Bottom User Info & Status */}
-      <div className="p-4 border-t border-slate-800 bg-[#070b16]">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span className="text-[11px] font-medium text-emerald-400">System Operational</span>
-          </div>
-          <span className="text-[10px] text-slate-500 font-mono">v2.0</span>
+      <div className="border-t border-slate-800/80 p-3 space-y-2">
+        <Link
+          href="/settings"
+          className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+            isNavActive('/settings')
+              ? 'bg-slate-800 text-white'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900'
+          }`}
+        >
+          <Settings className="w-4 h-4 shrink-0" />
+          <span>Settings</span>
+        </Link>
+        <div className="px-3 py-1 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+          <span>Environment</span>
+          <span className="text-slate-300">Sandbox</span>
         </div>
-
         <UserProfileDropdown variant="sidebar" />
       </div>
     </aside>
