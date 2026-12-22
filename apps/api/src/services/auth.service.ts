@@ -479,4 +479,31 @@ export class AuthService {
       console.warn('[TrustLayer Workspace Provisioning] Non-fatal error creating starter workspace:', err);
     }
   }
+
+  /**
+   * Finds or creates a user authenticated via Google OAuth and establishes a session.
+   */
+  static async loginOrCreateGoogleUser(params: { email: string; name: string }) {
+    const email = params.email.trim().toLowerCase();
+    const name = params.name.trim() || email.split('@')[0];
+
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email,
+          name,
+          role: 'USER',
+        },
+      });
+      await this.provisionStarterWorkspace(user.id, user.name);
+    }
+
+    const session = await this.createSession(user.id, true, user);
+    return {
+      user: sanitizeUser(user),
+      token: session.token,
+      expiresAt: session.expiresAt.toISOString(),
+    };
+  }
 }

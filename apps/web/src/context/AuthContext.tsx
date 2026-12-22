@@ -62,6 +62,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const oauthToken = params.get('token');
+      if (oauthToken) {
+        setAuthToken(oauthToken, true);
+        params.delete('token');
+        const nextUrl =
+          window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
+        window.history.replaceState({}, '', nextUrl);
+      }
+    }
     refreshUser();
   }, []);
 
